@@ -10,11 +10,11 @@
   };
   const films = {
     'amateur-poster': {
-      video:'bjkxuW3a0gU',still:'amateur-still.jpg',
+      video:'bjkxuW3a0gU',alternate:'https://apps.showtimes.com/widget/showtimes/embed/27755/',still:'amateur-still.jpg',
       light:'#355872',dark:'#151e31',edge:'#83b4d2',halo:'#478fcc70'
     },
     'fantasticfour-poster': {
-      video:'f_aIzGIbSXM',still:'fantasticfour-still.jpg',
+      video:'f_aIzGIbSXM',alternate:'https://apps.showtimes.com/widget/showtimes/embed/28061/',still:'fantasticfour-still.jpg',
       light:'#377c82',dark:'#302530',edge:'#b8d8ca',halo:'#58b6b070'
     }
   };
@@ -69,31 +69,51 @@
     return loader;
   }
   function setStatus(text){if(active)active.status.textContent=text;}
+  function mountAlternate(ticket,data,manual){
+    if(ticket!==serial||!active||!active.card.isConnected||active.alternate)return;
+    active.alternate=true;clearTimeout(loadTimer);clearTimeout(capTimer);
+    if(player){try{player.destroy();}catch{}player=null;}
+    active.media.replaceChildren();
+    const frame=document.createElement('iframe');
+    frame.title='Film scene from '+active.card.querySelector('h3').textContent+' (Showtimes player)';
+    frame.src=data.alternate;
+    frame.allow=manual?'autoplay; fullscreen; picture-in-picture':"autoplay 'none'; fullscreen; picture-in-picture";
+    frame.allowFullscreen=true;
+    frame.referrerPolicy='strict-origin-when-cross-origin';
+    setStatus('Loading scene');
+    const credit=document.createElement('a');
+    credit.href='https://www.showtimes.com/movie-trailers/';
+    credit.target='_blank';credit.rel='noopener noreferrer';credit.textContent='Showtimes.com';
+    active.stage.querySelector('.focus-stage-footer').prepend(credit);
+    frame.addEventListener('load',()=>{if(ticket===serial&&frame.isConnected){frame.classList.add('focus-player-ready');clearTimeout(loadTimer);setStatus('');}},{once:true});
+    active.media.append(frame);
+    loadTimer=setTimeout(()=>{if(ticket===serial&&frame.isConnected){frame.classList.add('focus-player-ready');setStatus('Tap play if needed');}},8000);
+  }
   function mountVideo(ticket,data,manual){
     if(ticket!==serial||!active||!active.card.isConnected)return;
+    if(manual){mountAlternate(ticket,data,true);return;}
     const iframe=document.createElement('iframe');
     iframe.title='Official scene from '+active.card.querySelector('h3').textContent;
     iframe.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
     iframe.referrerPolicy='strict-origin-when-cross-origin';
     iframe.allowFullscreen=true;
-    // The URL starts an inline muted player even if the IFrame API is slow. The API also
-    // mutes first and attempts playback as soon as the embedded player is ready.
-    iframe.src='https://www.youtube-nocookie.com/embed/'+data.video+'?autoplay=1&mute=1&playsinline=1&enablejsapi=1&rel=0&origin='+encodeURIComponent(location.origin);
+    // Hover must never start unmuted audio: the API mutes before requesting playback.
+    iframe.src='https://www.youtube-nocookie.com/embed/'+data.video+'?autoplay=0&mute=1&playsinline=1&enablejsapi=1&rel=0&origin='+encodeURIComponent(location.origin);
     iframe.addEventListener('load',()=>{if(ticket===serial)iframe.classList.add('focus-player-ready');},{once:true});
     active.media.append(iframe);
-    loadTimer=setTimeout(()=>{if(ticket===serial&&active&&!active.started){iframe.classList.add('focus-player-ready');setStatus('Tap play if needed');}},7000);
+    loadTimer=setTimeout(()=>{if(ticket===serial&&active&&!active.started)mountAlternate(ticket,data,false);},6000);
     loadPlayer().then(YT=>{
-      if(ticket!==serial||!iframe.isConnected||!active)return;
+      if(ticket!==serial||!iframe.isConnected||!active||active.alternate)return;
       player=new YT.Player(iframe,{events:{
         onReady:e=>{
-          if(ticket!==serial||!active)return;
+          if(ticket!==serial||!active||active.alternate)return;
           iframe.classList.add('focus-player-ready');
           e.target.mute();
           e.target.playVideo();
         },
-        onAutoplayBlocked:()=>{if(ticket===serial)setStatus('Tap play to start');},
+        onAutoplayBlocked:()=>{if(ticket===serial&&!active?.alternate)mountAlternate(ticket,data,false);},
         onStateChange:e=>{
-          if(ticket!==serial||!active)return;
+          if(ticket!==serial||!active||active.alternate)return;
           if(e.data===YT.PlayerState.PLAYING){
             iframe.classList.add('focus-player-ready');
             if(!active.started){
@@ -102,9 +122,9 @@
             }
           }
         },
-        onError:()=>{if(ticket===serial){iframe.classList.add('focus-player-ready');setStatus('Open the official clip');}}
+        onError:()=>{if(ticket===serial&&!active?.alternate)mountAlternate(ticket,data,false);}
       }});
-    }).catch(()=>{if(ticket===serial&&active&&!active.started)setStatus('Tap play if needed');});
+    }).catch(()=>{if(ticket===serial&&active&&!active.started&&!active.alternate)mountAlternate(ticket,data,false);});
   }
   function begin(card,manual){
     const data=infoFor(card);
