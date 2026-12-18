@@ -4,9 +4,10 @@
   const toolbar = document.getElementById('lab-toolbar');
   const ambient = document.getElementById('lab-ambient');
   const explanation = document.getElementById('lab-explanation');
+  const dwellMs=new URLSearchParams(location.search).get('dwell')==='700'?700:3000;
   const modes = {
     baseline: 'The approved cinema experience is the comparison baseline.',
-    focus: 'Rest your cursor on any film for three seconds, or tap the focus icon.'
+    focus: 'Rest your cursor on any film for '+(dwellMs===700?'0.7 seconds':'three seconds')+', or tap the focus icon.'
   };
   // Existing local film stills where available; the remaining films animate their
   // existing poster. Each palette is selected to complement that film's artwork.
@@ -119,11 +120,52 @@
       // browser's :hover or input-capability media queries.
       const hit=mousePoint&&cardFor(document.elementFromPoint(mousePoint.x,mousePoint.y));
       if(target===card&&card.isConnected&&hit===card&&!document.hidden)begin(card,false);
-    },3000);
+    },dwellMs);
+  }
+  function syncDetail(){
+    const main=root.querySelector('main.detail');
+    const [route,id]=location.hash.slice(1).split('/');
+    const enabled=mode==='focus'&&main&&(route==='film'||route==='sessions');
+    document.body.classList.toggle('lab-detail-focus',!!enabled);
+    const message=enabled?'Film discovery · Official trailer and sample showtimes.':modes[mode];
+    if(explanation.textContent!==message)explanation.textContent=message;
+    if(!main)return;
+    main.classList.toggle('lab-film-detail',!!enabled);
+    main.classList.toggle('lab-booking-intent',!!enabled&&route==='sessions');
+    const button=main.querySelector('.lab-detail-showings');
+    const sessions=main.querySelector('.session-panel');
+    const heading=sessions?.querySelector('h2');
+    if(!enabled){
+      button?.remove();
+      if(heading?.dataset.originalText){heading.textContent=heading.dataset.originalText;delete heading.dataset.originalText;}
+      return;
+    }
+    const [,light,dark,edge]=films[id]||fallback;
+    for(const [prop,value] of [['--detail-light',light],['--detail-dark',dark],['--detail-edge',edge]])main.style.setProperty(prop,value);
+    ambient.style.setProperty('--focus-light',light);
+    ambient.style.setProperty('--focus-dark',dark);
+    ambient.style.setProperty('--focus-x','35%');
+    // Keep the existing React date and time buttons; no new booking model.
+    if(heading&&sessions.querySelector('.session-dates')){
+      if(!heading.dataset.originalText)heading.dataset.originalText=heading.textContent;
+      if(heading.textContent!=='Choose a showing')heading.textContent='Choose a showing';
+      if(!button&&route==='film'){
+        const b=document.createElement('button');
+        b.type='button';b.className='primary lab-detail-showings';b.textContent='View showtimes';
+        main.querySelector('.detail-meta')?.after(b);
+        b.addEventListener('click',()=>{
+          const panel=main.querySelector('.session-panel');
+          if(!panel)return;
+          panel.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+          panel.querySelector('.session-dates [aria-pressed=true]')?.focus({preventScroll:true});
+        });
+      }else if(route==='sessions')button?.remove();
+    }
   }
   function sync(){
     if(active&&!active.card.isConnected)close();
     if(pending&&!pending.isConnected)cancelDwell();
+    syncDetail();
     root.querySelectorAll('.movie-card').forEach(card=>{
       if(mode!=='focus'||!details(card)){
         card.querySelector('.focus-trigger')?.remove();
@@ -185,7 +227,7 @@
   // Scrolling cancels a hover, and does not re-arm it until the pointer moves.
   window.addEventListener('scroll',()=>{cancelDwell();if(active&&!active.manual)close();},{passive:true,capture:true});
   window.addEventListener('resize',()=>{cancelDwell();if(active&&!active.manual)close();});
-  window.addEventListener('hashchange',close);
+  window.addEventListener('hashchange',()=>{close();queueMicrotask(sync);});
   window.addEventListener('blur',()=>{cancelDwell();if(active&&!active.manual)close();});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)close();});
   document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
