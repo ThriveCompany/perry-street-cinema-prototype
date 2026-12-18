@@ -27,13 +27,16 @@
   };
   const fallback = [null,'#42576d','#191f2b','#a5bcd2'];
   const assetBase = '/perry-street-cinema-prototype/assets/movies/';
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const fine = matchMedia('(any-hover: hover) and (any-pointer: fine)');
   const focusIcon = '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3H3v4m10-4h4v4M3 13v4h4m10-4v4h-4"/><circle cx="10" cy="10" r="2.3"/></svg>';
   const closeIcon = '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m5 5 10 10M15 5 5 15"/></svg>';
   let mode = new URLSearchParams(location.search).get('mode');
   if(!Object.hasOwn(modes,mode)) mode='focus';
   let active = null, pending = null, dwell = null, observer = null;
+  let mousePoint = null;
+  // Hybrid laptops can report touch as their primary pointer even while a
+  // physical mouse or trackpad is in use. Trust the actual pointer event.
+  const isHoverInput = e => e.buttons===0 &&
+    (e.pointerType==='mouse'||e.pointerType==='pen'||e.type.startsWith('mouse'));
   const cardFor = target => target instanceof Element ? target.closest('.movie-card') : null;
   const details = card => {
     const title = card.querySelector('h3');
@@ -102,14 +105,20 @@
     observer.observe(card);
   }
   function startDwell(card,e){
-    if(mode!=='focus'||!fine.matches||reduced.matches||e.pointerType!=='mouse'||!details(card)||active?.manual||active?.card===card||pending===card)return;
+    if(!isHoverInput(e))return;
+    mousePoint={x:e.clientX,y:e.clientY};
+    if(mode!=='focus'||!details(card)||active?.card===card||pending===card)return;
+    if(active)close();
     cancelDwell();
     pending=card;
     prepareArtwork(card);
     dwell=setTimeout(()=>{
       const target=pending;
       pending=null;dwell=null;
-      if(target===card&&card.isConnected&&card.matches(':hover')&&!document.hidden)begin(card,false);
+      // Hit-test the last actual pointer position instead of depending on the
+      // browser's :hover or input-capability media queries.
+      const hit=mousePoint&&cardFor(document.elementFromPoint(mousePoint.x,mousePoint.y));
+      if(target===card&&card.isConnected&&hit===card&&!document.hidden)begin(card,false);
     },3000);
   }
   function sync(){
@@ -149,21 +158,29 @@
     const button=e.target.closest('.focus-trigger');if(!button)return;
     e.preventDefault();begin(button.closest('.movie-card'),true);
   });
-  root.addEventListener('pointerover',e=>{
+  const pointerEvents='PointerEvent' in window;
+  root.addEventListener(pointerEvents?'pointerover':'mouseover',e=>{
+    if(!isHoverInput(e))return;
     const card=cardFor(e.target);
     if(card&&!card.contains(e.relatedTarget))startDwell(card,e);
   });
-  root.addEventListener('pointerout',e=>{
+  root.addEventListener(pointerEvents?'pointerout':'mouseout',e=>{
+    if(!isHoverInput(e))return;
     const card=cardFor(e.target);
     if(!card||card.contains(e.relatedTarget))return;
     if(pending===card)cancelDwell();
     if(active?.card===card&&!active.manual)close();
   });
-  document.addEventListener('pointermove',e=>{
+  document.addEventListener(pointerEvents?'pointermove':'mousemove',e=>{
+    if(!isHoverInput(e))return;
+    mousePoint={x:e.clientX,y:e.clientY};
     const card=cardFor(e.target);
-    if(active&&!active.manual&&card!==active.card)close();
+    if(active&&card!==active.card&&(!active.manual||card))close();
     if(pending&&pending!==card)cancelDwell();
     if(card&&!active&&!pending)startDwell(card,e);
+  },{passive:true});
+  if(pointerEvents)document.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='touch')cancelDwell();
   },{passive:true});
   // Scrolling cancels a hover, and does not re-arm it until the pointer moves.
   window.addEventListener('scroll',()=>{cancelDwell();if(active&&!active.manual)close();},{passive:true,capture:true});
@@ -172,7 +189,6 @@
   window.addEventListener('blur',()=>{cancelDwell();if(active&&!active.manual)close();});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)close();});
   document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
-  reduced.addEventListener('change',()=>{cancelDwell();if(active&&!active.manual)close();});
   new MutationObserver(sync).observe(root,{childList:true,subtree:true});
   setMode(mode);
 })();
