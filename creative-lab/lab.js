@@ -6,193 +6,121 @@
   const explanation = document.getElementById('lab-explanation');
   const modes = {
     baseline: 'The approved cinema experience is the comparison baseline.',
-    focus: 'Hover over The Amateur or Fantastic Four for three seconds, or tap the red play icon.'
+    focus: 'Rest your cursor on any film for three seconds, or tap the focus icon.'
   };
+  // Existing local film stills where available; the remaining films animate their
+  // existing poster. Each palette is selected to complement that film's artwork.
   const films = {
-    'amateur-poster': {
-      video:'bjkxuW3a0gU',alternate:'https://apps.showtimes.com/widget/showtimes/embed/27755/',still:'amateur-still.jpg',
-      light:'#355872',dark:'#151e31',edge:'#83b4d2',halo:'#478fcc70'
-    },
-    'fantasticfour-poster': {
-      video:'f_aIzGIbSXM',alternate:'https://apps.showtimes.com/widget/showtimes/embed/28061/',still:'fantasticfour-still.jpg',
-      light:'#377c82',dark:'#302530',edge:'#b8d8ca',halo:'#58b6b070'
-    }
+    amateur: ['amateur-still.jpg','#3b627c','#151f31','#8ab7d0','65% 50%'],
+    fantasticfour: ['fantasticfour-still.jpg','#347684','#152633','#9fd2d8','50% 50%'],
+    moana2: ['moana2-still.jpg','#377c87','#30202d','#a5d7cf','50% 50%'],
+    lilo: ['lilo-still.jpg','#315f8c','#252032','#91c4ed','35% 50%'],
+    insideout2: ['insideout2-still.jpg','#764599','#28203f','#d6a1e8','58% 50%'],
+    dune: ['dune-2026-still.jpg','#aa713a','#39251a','#e9bb80','50% 45%'],
+    doomsday: ['doomsday-2026-still.jpg','#756121','#292616','#d7c28a','50% 50%'],
+    hexed: [null,'#59518d','#27213b','#c0abe9'],
+    focker: [null,'#887259','#302523','#e0c8a7'],
+    hungergames: [null,'#76613b','#29271f','#d9c599'],
+    violentnight: [null,'#973e42','#351e24','#e3a0a0'],
+    littlemonsters: [null,'#587d36','#263124','#bad597'],
+    spiderman: [null,'#99454c','#2d253e','#e3a1b2']
   };
-  const assetBase='/perry-street-cinema-prototype/assets/movies/';
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const fine=matchMedia('(hover:hover) and (pointer:fine)');
-  const playIcon='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.7a.8.8 0 0 0-1.2.7v13.2a.8.8 0 0 0 1.2.7l11.2-6.6a.8.8 0 0 0 0-1.4Z"/></svg>';
-  const stopIcon='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4h12v12H4z"/></svg>';
-  let mode=new URLSearchParams(location.search).get('mode');
-  if(!Object.hasOwn(modes,mode)) mode='focus'; // old review links select the latest video experiment
-  let active=null,pending=null,dwell=null,loader=null,serial=0,player=null,capTimer=null,loadTimer=null,mountTimer=null,observer=null;
-  const infoFor=card=>{
-    const img=card?.querySelector('.movie-poster-link .poster-button > img');
-    return films[img?.getAttribute('src')?.split('/').pop()?.replace(/\.jpg(?:\?.*)?$/,'')];
+  const fallback = [null,'#42576d','#191f2b','#a5bcd2'];
+  const assetBase = '/perry-street-cinema-prototype/assets/movies/';
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const fine = matchMedia('(any-hover: hover) and (any-pointer: fine)');
+  const focusIcon = '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3H3v4m10-4h4v4M3 13v4h4m10-4v4h-4"/><circle cx="10" cy="10" r="2.3"/></svg>';
+  const closeIcon = '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m5 5 10 10M15 5 5 15"/></svg>';
+  let mode = new URLSearchParams(location.search).get('mode');
+  if(!Object.hasOwn(modes,mode)) mode='focus';
+  let active = null, pending = null, dwell = null, observer = null;
+  const cardFor = target => target instanceof Element ? target.closest('.movie-card') : null;
+  const details = card => {
+    const title = card.querySelector('h3');
+    const poster = card.querySelector('.movie-poster-link .poster-button');
+    const img = poster?.querySelector('img');
+    if(!title || !img) return null;
+    return {title:title.textContent,poster,img,palette:films[title.id.replace('card-title-','')] || fallback};
   };
-  const cancelDwell=()=>{clearTimeout(dwell);dwell=null;pending=null;};
-  const changeButton=(card,on)=>{
+  function cancelDwell(){
+    clearTimeout(dwell);dwell=null;pending=null;
+  }
+  function changeButton(card,on){
     const button=card.querySelector('.focus-trigger');
     if(!button)return;
-    const title=card.querySelector('h3')?.textContent;
-    button.innerHTML=on?stopIcon:playIcon;
-    button.setAttribute('aria-label',(on?'Stop scene from ':'Play scene from ')+title);
+    button.innerHTML=on?closeIcon:focusIcon;
+    button.setAttribute('aria-label',(on?'Close cinematic focus for ':'Focus on ')+card.querySelector('h3').textContent);
     button.setAttribute('aria-pressed',String(on));
-    button.title=on?'Close scene':'Play scene';
-  };
+    button.title=on?'Close focus':'Cinematic focus';
+  }
   function close(){
-    cancelDwell();++serial;
-    clearTimeout(capTimer);clearTimeout(loadTimer);clearTimeout(mountTimer);
+    cancelDwell();
     observer?.disconnect();observer=null;
-    if(player){try{player.destroy();}catch{}player=null;}
     if(active){
-      active.stage.remove();
-      active.card.classList.remove('focus-active','focus-compact');
+      active.card.classList.remove('focus-active');
       active.card.closest('.movie-grid')?.classList.remove('focus-engaged');
       changeButton(active.card,false);
       active=null;
     }
     document.body.classList.remove('cinematic-focus');
   }
-  function loadPlayer(){
-    if(window.YT?.Player)return Promise.resolve(window.YT);
-    if(loader)return loader;
-    loader=new Promise((resolve,reject)=>{
-      const prior=window.onYouTubeIframeAPIReady;
-      window.onYouTubeIframeAPIReady=()=>{if(typeof prior==='function')prior();resolve(window.YT);};
-      const script=document.createElement('script');
-      script.src='https://www.youtube.com/iframe_api';
-      script.onerror=()=>reject(new Error('Player unavailable'));
-      document.head.append(script);
-      setTimeout(()=>reject(new Error('Player API timeout')),10000);
-    });
-    return loader;
-  }
-  function setStatus(text){if(active)active.status.textContent=text;}
-  function mountAlternate(ticket,data,manual){
-    if(ticket!==serial||!active||!active.card.isConnected||active.alternate)return;
-    active.alternate=true;clearTimeout(loadTimer);clearTimeout(capTimer);
-    if(player){try{player.destroy();}catch{}player=null;}
-    active.media.replaceChildren();
-    const frame=document.createElement('iframe');
-    frame.title='Film scene from '+active.card.querySelector('h3').textContent+' (Showtimes player)';
-    frame.src=data.alternate;
-    frame.allow=manual?'autoplay; fullscreen; picture-in-picture':"autoplay 'none'; fullscreen; picture-in-picture";
-    frame.allowFullscreen=true;
-    frame.referrerPolicy='strict-origin-when-cross-origin';
-    setStatus('Loading scene');
-    const credit=document.createElement('a');
-    credit.href='https://www.showtimes.com/movie-trailers/';
-    credit.target='_blank';credit.rel='noopener noreferrer';credit.textContent='Showtimes.com';
-    active.stage.querySelector('.focus-stage-footer').prepend(credit);
-    frame.addEventListener('load',()=>{if(ticket===serial&&frame.isConnected){frame.classList.add('focus-player-ready');clearTimeout(loadTimer);setStatus('');}},{once:true});
-    active.media.append(frame);
-    loadTimer=setTimeout(()=>{if(ticket===serial&&frame.isConnected){frame.classList.add('focus-player-ready');setStatus('Tap play if needed');}},8000);
-  }
-  function mountVideo(ticket,data,manual){
-    if(ticket!==serial||!active||!active.card.isConnected)return;
-    if(manual){mountAlternate(ticket,data,true);return;}
-    const iframe=document.createElement('iframe');
-    iframe.title='Official scene from '+active.card.querySelector('h3').textContent;
-    iframe.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
-    iframe.referrerPolicy='strict-origin-when-cross-origin';
-    iframe.allowFullscreen=true;
-    // Hover must never start unmuted audio: the API mutes before requesting playback.
-    iframe.src='https://www.youtube-nocookie.com/embed/'+data.video+'?autoplay=0&mute=1&playsinline=1&enablejsapi=1&rel=0&origin='+encodeURIComponent(location.origin);
-    iframe.addEventListener('load',()=>{if(ticket===serial)iframe.classList.add('focus-player-ready');},{once:true});
-    active.media.append(iframe);
-    loadTimer=setTimeout(()=>{if(ticket===serial&&active&&!active.started)mountAlternate(ticket,data,false);},6000);
-    loadPlayer().then(YT=>{
-      if(ticket!==serial||!iframe.isConnected||!active||active.alternate)return;
-      player=new YT.Player(iframe,{events:{
-        onReady:e=>{
-          if(ticket!==serial||!active||active.alternate)return;
-          iframe.classList.add('focus-player-ready');
-          e.target.mute();
-          e.target.playVideo();
-        },
-        onAutoplayBlocked:()=>{if(ticket===serial&&!active?.alternate)mountAlternate(ticket,data,false);},
-        onStateChange:e=>{
-          if(ticket!==serial||!active||active.alternate)return;
-          if(e.data===YT.PlayerState.PLAYING){
-            iframe.classList.add('focus-player-ready');
-            if(!active.started){
-              active.started=true;clearTimeout(loadTimer);setStatus('');
-              if(!manual)capTimer=setTimeout(()=>{if(ticket===serial){player?.pauseVideo();setStatus('Play to continue');}},12000);
-            }
-          }
-        },
-        onError:()=>{if(ticket===serial&&!active?.alternate)mountAlternate(ticket,data,false);}
-      }});
-    }).catch(()=>{if(ticket===serial&&active&&!active.started&&!active.alternate)mountAlternate(ticket,data,false);});
+  function prepareArtwork(card){
+    const data=details(card);
+    if(!data||!data.palette[0]||data.poster.querySelector('.focus-artwork'))return;
+    const image=document.createElement('img');
+    image.className='focus-artwork';
+    image.alt='';
+    image.setAttribute('aria-hidden','true');
+    image.decoding='async';
+    image.style.objectPosition=data.palette[4]||'center';
+    image.addEventListener('load',()=>image.classList.add('artwork-ready'),{once:true});
+    image.src=assetBase+data.palette[0];
+    data.poster.append(image);
+    if(image.complete&&image.naturalWidth)image.classList.add('artwork-ready');
   }
   function begin(card,manual){
-    const data=infoFor(card);
+    const data=details(card);
     if(mode!=='focus'||!data||!card.isConnected)return;
     if(active?.card===card){if(manual)close();return;}
     close();
-    const poster=card.querySelector('.movie-poster-link');
-    const title=card.querySelector('.movie-card-copy h3');
+    prepareArtwork(card);
+    const [,light,dark,edge]=data.palette;
     const box=card.getBoundingClientRect();
-    // On a compact desktop there may be too little space above the booking row for
-    // YouTube's minimum visible height; let the card extend in-flow in that case.
-    if(innerWidth>=1101&&title&&title.getBoundingClientRect().top-box.top<286)card.classList.add('focus-compact');
-    const stage=document.createElement('section');
-    stage.className='focus-stage';
-    stage.setAttribute('aria-label','Film scene');
-    const media=document.createElement('div');media.className='focus-media';media.style.backgroundImage='url('+assetBase+data.still+')';
-    const footer=document.createElement('div');footer.className='focus-stage-footer';
-    const status=document.createElement('span');status.textContent='Loading scene';status.setAttribute('aria-live','polite');
-    const source=document.createElement('a');source.textContent='Official clip ↗';source.href='https://www.youtube.com/watch?v='+data.video;source.target='_blank';source.rel='noopener noreferrer';
-    footer.append(status,source);stage.append(media,footer);
-    // A real child of the movie card, after its artwork, before the existing information.
-    poster.after(stage);
-    active={card,stage,media,status,manual,started:false};
-    const ticket=serial;
-    ambient.style.setProperty('--focus-light',data.light);
-    ambient.style.setProperty('--focus-dark',data.dark);
+    ambient.style.setProperty('--focus-light',light);
+    ambient.style.setProperty('--focus-dark',dark);
     ambient.style.setProperty('--focus-x',Math.round((box.left+box.width/2)/innerWidth*100)+'%');
-    card.style.setProperty('--focus-edge',data.edge);
-    card.style.setProperty('--focus-halo',data.halo);
+    card.style.setProperty('--focus-edge',edge);
+    card.style.setProperty('--focus-halo',light+'80');
+    active={card,manual};
     card.classList.add('focus-active');
     card.closest('.movie-grid')?.classList.add('focus-engaged');
     changeButton(card,true);
     document.body.classList.add('cinematic-focus');
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{if(ticket===serial)stage.classList.add('focus-entered');}));
-    // Tap starts the player inside the same user action. Hover waits until the card
-    // transition is underway, and only runs while its entire media region is visible.
-    if(manual){
-      mountVideo(ticket,data,true);
-      if(innerWidth<=1100)requestAnimationFrame(()=>{if(ticket===serial&&media.getBoundingClientRect().bottom>innerHeight-20)media.scrollIntoView({block:'nearest',behavior:reduced.matches?'instant':'smooth'});});
-    }else mountTimer=setTimeout(()=>mountVideo(ticket,data,false),220);
     observer=new IntersectionObserver(entries=>{
-      if(ticket!==serial)return;
-      if(entries.some(el=>!el.isIntersecting))close();
-    },{threshold:0});
+      if(active?.card===card&&entries.some(entry=>!entry.isIntersecting))close();
+    });
     observer.observe(card);
   }
-  function eligible(card){
-    if(!card||!infoFor(card))return false;
-    // Keep the video in sight at activation. Deliberate mouse interaction is
-    // available on any pointer-equipped screen, but compact cards use explicit play.
-    const box=card.getBoundingClientRect();
-    const top=getComputedStyle(toolbar).position==='sticky'?toolbar.getBoundingClientRect().bottom:0;
-    const title=card.querySelector('.movie-card-copy h3')?.getBoundingClientRect();
-    const mediaTop=box.top+54, mediaBottom=mediaTop+200;
-    const visible=Math.min(mediaBottom,innerHeight-12)-Math.max(mediaTop,top);
-    return innerWidth>=1101&&title&&title.top-box.top>=286&&visible>=155;
-  }
   function startDwell(card,e){
+    if(mode!=='focus'||!fine.matches||reduced.matches||e.pointerType!=='mouse'||!details(card)||active?.manual||active?.card===card||pending===card)return;
     cancelDwell();
-    if(mode!=='focus'||!fine.matches||reduced.matches||e.pointerType!=='mouse'||active?.manual||!eligible(card))return;
-    pending={card,x:e.clientX,y:e.clientY};
-    dwell=setTimeout(()=>{const p=pending;pending=null;dwell=null;if(p&&p.card===card&&eligible(card)&&!document.hidden)begin(card,false);},3000);
+    pending=card;
+    prepareArtwork(card);
+    dwell=setTimeout(()=>{
+      const target=pending;
+      pending=null;dwell=null;
+      if(target===card&&card.isConnected&&card.matches(':hover')&&!document.hidden)begin(card,false);
+    },3000);
   }
   function sync(){
     if(active&&!active.card.isConnected)close();
+    if(pending&&!pending.isConnected)cancelDwell();
     root.querySelectorAll('.movie-card').forEach(card=>{
-      if(mode!=='focus'||!infoFor(card)){
-        card.querySelector('.focus-trigger')?.remove();delete card.dataset.focusReady;return;
+      if(mode!=='focus'||!details(card)){
+        card.querySelector('.focus-trigger')?.remove();
+        card.querySelector('.focus-artwork')?.remove();
+        delete card.dataset.focusReady;
+        return;
       }
       if(!card.querySelector('.focus-trigger')){
         card.dataset.focusReady='true';
@@ -213,38 +141,35 @@
   document.getElementById('lab-jump').addEventListener('click',()=>{
     const target=[...root.querySelectorAll('.movie-card')].find(c=>c.querySelector('h3')?.textContent==='The Amateur')||document.getElementById('movies');
     if(!target){location.hash='';return;}
-    if(active)close();
+    close();
     const top=target.getBoundingClientRect().top+scrollY-(getComputedStyle(toolbar).position==='sticky'?toolbar.offsetHeight:0)-32;
     scrollTo({top,behavior:'instant'});
   });
   root.addEventListener('click',e=>{
-    const b=e.target.closest('.focus-trigger');if(!b)return;
-    e.preventDefault();begin(b.closest('.movie-card'),true);
+    const button=e.target.closest('.focus-trigger');if(!button)return;
+    e.preventDefault();begin(button.closest('.movie-card'),true);
   });
   root.addEventListener('pointerover',e=>{
-    const card=e.target.closest('.movie-card');
-    if(!card||card.contains(e.relatedTarget)||e.target.closest('.focus-trigger,.movie-card-actions'))return;
-    if(active?.card!==card)startDwell(card,e);
+    const card=cardFor(e.target);
+    if(card&&!card.contains(e.relatedTarget))startDwell(card,e);
+  });
+  root.addEventListener('pointerout',e=>{
+    const card=cardFor(e.target);
+    if(!card||card.contains(e.relatedTarget))return;
+    if(pending===card)cancelDwell();
+    if(active?.card===card&&!active.manual)close();
   });
   document.addEventListener('pointermove',e=>{
-    const card=e.target.closest?.('.movie-card');
-    if(active&&!active.manual&&card!==active.card){close();}
-    if(pending){
-      if(card!==pending.card||e.target.closest('.movie-card-actions,.focus-trigger'))cancelDwell();
-      else if(Math.hypot(e.clientX-pending.x,e.clientY-pending.y)>12)startDwell(card,e);
-    }else if(!active&&card&&!e.target.closest('.movie-card-actions,.focus-trigger'))startDwell(card,e);
-  },{capture:true,passive:true});
-  root.addEventListener('pointerout',e=>{
-    const card=e.target.closest('.movie-card');
-    if(!card||card.contains(e.relatedTarget))return;
-    // Entering an embedded iframe can report a null relatedTarget. The document
-    // pointermove fallback handles the first real movement outside the card.
-    if(e.relatedTarget){if(pending?.card===card)cancelDwell();if(active?.card===card&&!active.manual)close();}
-  });
+    const card=cardFor(e.target);
+    if(active&&!active.manual&&card!==active.card)close();
+    if(pending&&pending!==card)cancelDwell();
+    if(card&&!active&&!pending)startDwell(card,e);
+  },{passive:true});
+  // Scrolling cancels a hover, and does not re-arm it until the pointer moves.
   window.addEventListener('scroll',()=>{cancelDwell();if(active&&!active.manual)close();},{passive:true,capture:true});
   window.addEventListener('resize',()=>{cancelDwell();if(active&&!active.manual)close();});
   window.addEventListener('hashchange',close);
-  window.addEventListener('blur',()=>{cancelDwell();if(active&&!active.manual&&!active.stage.contains(document.activeElement))close();});
+  window.addEventListener('blur',()=>{cancelDwell();if(active&&!active.manual)close();});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)close();});
   document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
   reduced.addEventListener('change',()=>{cancelDwell();if(active&&!active.manual)close();});
