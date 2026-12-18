@@ -9,3 +9,7 @@ Film listings and poster artwork for eight current releases checked against [Per
 ## Sample programme
 
 `assets/programme.js` holds an editable six-day illustrative schedule (19–24 December 2026). Its daily frequency, afternoon/evening variety and shorter Christmas Eve sample were informed by the cinema’s published schedule on 18 December. Earlier films remain in the catalogue, so timings are deliberately fictional and modelled with four auditoriums and a minimum 15-minute turnaround. It is not a real-time schedule or booking integration. Each session has its own time-specific identifier. The full catalogue remains available until a visitor narrows by date. Each film offers two to five sample sessions per advertised date; unavailable dates are hidden in the film-specific selector.
+
+## Approved film detail page
+
+The film and direct-showtime routes incorporate Creative Lab review 05: studio artwork, a film-specific palette, an optional official trailer and a compact session selector. The mobile layout puts a showtime shortcut above the synopsis. The existing sample-date and time controls and simulated handoff are retained. The original discovery-card hover timing comparison stays in the separate creative lab until a choice is made.
