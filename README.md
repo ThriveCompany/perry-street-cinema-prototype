@@ -13,3 +13,19 @@ Film listings and poster artwork for eight current releases checked against [Per
 ## Approved film detail page
 
 The film and direct-showtime routes incorporate Creative Lab review 05: studio artwork, a film-specific palette, an optional official trailer and a compact session selector. The mobile layout puts a showtime shortcut above the synopsis. The existing sample-date and time controls and simulated handoff are retained. Cinematic Focus is enabled on the public film cards with a 700 ms pointer dwell. It uses local artwork only, activates on deliberate hover or the focus button, and cancels on scrolling, leaving the card or navigation. Reduced-motion preferences are respected. The creative lab retains baseline and three-second comparisons; 700 ms is the prototype default, not a measured booking conversion gain.
+
+### Cinematic Focus artwork and story premises
+
+Every one of the 13 films reveals a different promotional image plus a short, spoiler-free story premise on focus. The new stills are stored locally as compressed WebP assets. Existing detail-page art is unchanged. The 700 ms dwell and no-autoplay approach are unchanged. Production artwork use would be arranged with the cinema/distributors.
+
+New focus artwork references (retrieved 18 December 2026):
+
+| Film | Source |
+| --- | --- |
+| The Amateur | [20th Century Studios still via The Independent](https://www.independent.co.uk/arts-entertainment/films/reviews/the-amateur-review-rami-malek-b2728816.html) |
+| Disney’s Hexed | [Disney Movies](https://movies.disney.com/hexed) |
+| Focker-In-Law | [Trailer frame via AOL](https://www.aol.com/articles/ariana-grande-ben-stiller-face-224325414.html) |
+| The Hunger Games: Sunrise on the Reaping | [Lionsgate film still via Inverse](https://www.inverse.com/entertainment/hunger-gamessunrise-on-the-reaping-trailer) |
+| Violent Night 2 | [Official trailer frame](https://www.youtube.com/watch?v=pu0eo60zPQQ) |
+| Little Monsters 2 | [Film distributor gallery](https://www.mediasquad.rocks/en/films/finnick-2-little-monsters.html) |
+| Spider-Man: Brand New Day | [Official trailer frame via Epicflix](https://epicflix.com/spider-man-brand-new-day-trailer-debuts-teasing-organic-webs-hulk-reunion-and-punisher-team-up) |

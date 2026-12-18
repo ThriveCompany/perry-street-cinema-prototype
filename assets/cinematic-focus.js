@@ -7,23 +7,37 @@
   ambient.setAttribute('aria-hidden','true');
   root.before(ambient);
   const dwellMs=700;
-  // Existing local film stills where available; the remaining films animate their
-  // existing poster. Each palette is selected to complement that film's artwork.
+  // Every film has distinct locally stored promotional artwork and a short story premise.
   const films = {
-    amateur: ['amateur-still.jpg','#3b627c','#151f31','#8ab7d0','65% 50%'],
+    amateur: ['amateur-focus.webp','#3b627c','#151f31','#8ab7d0','68% 50%'],
     fantasticfour: ['fantasticfour-still.jpg','#347684','#152633','#9fd2d8','50% 50%'],
     moana2: ['moana2-still.jpg','#377c87','#30202d','#a5d7cf','50% 50%'],
     lilo: ['lilo-still.jpg','#315f8c','#252032','#91c4ed','35% 50%'],
     insideout2: ['insideout2-still.jpg','#764599','#28203f','#d6a1e8','58% 50%'],
     dune: ['dune-2026-still.jpg','#aa713a','#39251a','#e9bb80','50% 45%'],
     doomsday: ['doomsday-2026-still.jpg','#756121','#292616','#d7c28a','50% 50%'],
-    hexed: [null,'#59518d','#27213b','#c0abe9'],
-    focker: [null,'#887259','#302523','#e0c8a7'],
-    hungergames: [null,'#76613b','#29271f','#d9c599'],
-    violentnight: [null,'#973e42','#351e24','#e3a0a0'],
-    littlemonsters: [null,'#587d36','#263124','#bad597'],
-    spiderman: [null,'#99454c','#2d253e','#e3a1b2']
+    hexed: ['hexed-focus.webp','#59518d','#27213b','#c0abe9','52% 50%'],
+    focker: ['focker-focus.webp','#887259','#302523','#e0c8a7','63% 50%'],
+    hungergames: ['hungergames-focus.webp','#76613b','#29271f','#d9c599','50% 50%'],
+    violentnight: ['violentnight-focus.webp','#973e42','#351e24','#e3a0a0','65% 50%'],
+    littlemonsters: ['littlemonsters-focus.webp','#587d36','#263124','#bad597','38% 50%'],
+    spiderman: ['spiderman-focus.webp','#99454c','#2d253e','#e3a1b2','49% 50%']
   };
+  const premises = {
+  "amateur": "A CIA codebreaker hunts his wife’s killers using ingenuity instead of combat training.",
+  "fantasticfour": "Four heroes must keep their family together as a cosmic threat approaches Earth.",
+  "moana2": "An ancestral call sends Moana and Maui beyond familiar waters on a dangerous voyage.",
+  "lilo": "A lonely Hawaiian girl befriends an escaped alien who turns her world upside down.",
+  "insideout2": "Riley becomes a teenager, and Anxiety upends the world inside her mind.",
+  "dune": "Paul Atreides must face the consequences of the empire he fought to build.",
+  "doomsday": "Heroes from different realities unite as a new threat endangers the multiverse.",
+  "hexed": "A teenager’s hidden magic sends her and her mother into a secret witch realm.",
+  "focker": "A former FBI negotiator becomes Greg Focker’s prospective daughter-in-law, and family tensions rise.",
+  "hungergames": "Young Haymitch enters the arena in a Hunger Games with twice the usual tributes.",
+  "violentnight": "Santa and Mrs Claus fight back when criminals seize a Christmas shopping mall.",
+  "littlemonsters": "Finnick loses his invisibility, putting his secret world at risk of discovery.",
+  "spiderman": "Forgotten by everyone he loves, Peter Parker faces a threat he cannot yet understand."
+};
   const fallback = [null,'#42576d','#191f2b','#a5bcd2'];
   const assetBase = '/perry-street-cinema-prototype/assets/movies/';
   const focusIcon = '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3H3v4m10-4h4v4M3 13v4h4m10-4v4h-4"/><circle cx="10" cy="10" r="2.3"/></svg>';
@@ -40,7 +54,8 @@
     const poster = card.querySelector('.movie-poster-link .poster-button');
     const img = poster?.querySelector('img');
     if(!title || !img) return null;
-    return {title:title.textContent,poster,img,palette:films[title.id.replace('card-title-','')] || fallback};
+    const id=title.id.replace('card-title-','');
+    return {id,title:title.textContent,poster,img,palette:films[id] || fallback,premise:premises[id]||''};
   };
   function cancelDwell(){
     clearTimeout(dwell);dwell=null;pending=null;
@@ -52,6 +67,8 @@
     button.setAttribute('aria-label',(on?'Close cinematic focus for ':'Focus on ')+card.querySelector('h3').textContent);
     button.setAttribute('aria-pressed',String(on));
     button.title=on?'Close focus':'Cinematic focus';
+    const premise=card.querySelector('.focus-premise');
+    if(premise){premise.hidden=!on;button.setAttribute('aria-controls',premise.id);button.setAttribute('aria-expanded',String(on));}
   }
   function close(){
     cancelDwell();
@@ -125,14 +142,24 @@
       if(!details(card)){
         card.querySelector('.focus-trigger')?.remove();
         card.querySelector('.focus-artwork')?.remove();
+        card.querySelector('.focus-premise')?.remove();
         delete card.dataset.focusReady;
         return;
+      }
+      const data=details(card);
+      if(data.premise&&!card.querySelector('.focus-premise')){
+        const p=document.createElement('p');
+        p.className='focus-premise';
+        p.id='focus-premise-'+data.id;
+        p.hidden=active?.card!==card;
+        p.textContent=data.premise;
+        card.querySelector('.card-meta')?.after(p);
       }
       if(!card.querySelector('.focus-trigger')){
         card.dataset.focusReady='true';
         const b=document.createElement('button');
         b.type='button';b.className='focus-trigger';
-        card.append(b);changeButton(card,false);
+        card.append(b);changeButton(card,active?.card===card);
       }
     });
   }

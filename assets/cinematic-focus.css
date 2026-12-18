@@ -32,3 +32,12 @@ body.cinematic-focus #film-focus-ambient{opacity:1}
  #film-focus-ambient,.focus-enabled .movie-card,.focus-enabled .poster-button>img{transition:none!important}
  .focus-enabled .movie-card.focus-active,.focus-enabled .poster-button>img{transform:none!important}
 }
+
+/* Reveal one story premise inside the original card, keeping its existing actions. */
+.focus-premise[hidden]{display:none!important}
+.focus-premise{margin:3px 0 5px;font-size:12.5px;font-weight:400;line-height:1.45;color:#e0e5eb;overflow-wrap:break-word}
+.focus-active .focus-premise{animation:premise-in .28s ease-out both}
+@keyframes premise-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@media(min-width:1101px){.focus-enabled .movie-card.focus-active .movie-card-copy{padding-top:34px;background:linear-gradient(transparent,#080b10ed 24%,#080b10 63%)}}
+@media(max-width:1100px){.focus-premise{font-size:12px;line-height:1.45;margin:3px 0 5px}}
+@media(prefers-reduced-motion:reduce){.focus-active .focus-premise{animation:none}}
