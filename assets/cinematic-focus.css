@@ -1,0 +1,34 @@
+/* Public Cinematic Focus: local art only; no video or layout reflow. */
+.focus-trigger:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#film-focus-ambient{position:fixed;inset:0;pointer-events:none;z-index:0;opacity:0;transition:opacity .65s cubic-bezier(.2,.7,.25,1);background:radial-gradient(ellipse at var(--focus-x,35%) 34%,var(--focus-light,#423135) 0%,transparent 66%),linear-gradient(125deg,var(--focus-dark,#19141f),#101017 82%);}
+body:has(#root.focus-enabled){isolation:isolate}
+#root.focus-enabled{position:relative;z-index:1}
+body.cinematic-focus #film-focus-ambient{opacity:1}
+/* The real card advances toward the viewer, with no changes to the grid layout. */
+.focus-enabled .movie-card{transform-origin:center;transition:transform .58s cubic-bezier(.2,.75,.24,1),border-color .45s,box-shadow .55s,filter .5s}
+.focus-enabled .movie-card[data-focus-ready]{position:relative}
+.focus-trigger{position:absolute;left:6px;top:6px;z-index:6;width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;background:transparent;color:#fff;cursor:pointer;isolation:isolate}
+.focus-trigger::before{content:"";position:absolute;z-index:-1;inset:5px;border-radius:50%;background:#16171ddd;box-shadow:0 3px 10px #0008;border:1px solid #ffffff65;transition:background .2s,transform .2s}
+.focus-trigger:hover::before,.focus-trigger:focus-visible::before{background:#c5223d;transform:scale(1.08)}
+.focus-trigger svg{width:16px;height:16px;display:block}
+.focus-trigger[aria-pressed=true]::before{background:#c5223d;border-color:#fff8}
+.focus-enabled .movie-grid.focus-engaged .movie-card:not(.focus-active){filter:brightness(.84) saturate(.86)}
+.focus-enabled .movie-card.focus-active{z-index:8;border-color:var(--focus-edge,#b4bcc4);box-shadow:0 13px 34px #0009,0 0 32px var(--focus-halo,#6b849d60);background:#11141b}
+.focus-enabled .movie-poster-link .poster-button{isolation:isolate}
+.focus-enabled .movie-poster-link .poster-button>img:first-child{transition:transform 1.35s cubic-bezier(.16,.65,.25,1)}
+.focus-enabled .movie-poster-link .poster-button>.focus-artwork{position:absolute;inset:0;z-index:1;display:block;width:100%;height:100%;object-fit:cover;background:transparent;opacity:0;transform:scale(1);pointer-events:none;transition:opacity .5s ease,transform 1.65s cubic-bezier(.15,.6,.26,1)}
+.focus-enabled .focus-active .movie-poster-link .poster-button>img:first-child{transform:scale(1.09)}
+.focus-enabled .focus-active .movie-poster-link .poster-button>.focus-artwork.artwork-ready{opacity:1;transform:scale(1.12)}
+.focus-enabled .movie-poster-link .poster-tag{z-index:2}
+@media(min-width:1101px){
+ .focus-enabled .movie-card.focus-active{transform:scale(1.065)}
+ .focus-enabled .movie-card-copy{z-index:3}
+}
+@media(max-width:1100px){
+ .focus-enabled .movie-card.focus-active{transform:scale(1.025)}
+ .focus-trigger{left:3px;top:3px}
+}
+@media(prefers-reduced-motion:reduce){
+ #film-focus-ambient,.focus-enabled .movie-card,.focus-enabled .poster-button>img{transition:none!important}
+ .focus-enabled .movie-card.focus-active,.focus-enabled .poster-button>img{transform:none!important}
+}
