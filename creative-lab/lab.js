@@ -25,7 +25,7 @@
   let mode = new URLSearchParams(location.search).get('mode');
   if (!Object.hasOwn(modes, mode)) mode = 'baseline';
   let dwell = null, pendingClose = null, active = null, pointerCard = null;
-  let startPoint = null, player = null, playerTimer = null, loader = null, serial = 0;
+  let startPoint = null, player = null, playerTimer = null, bufferTimer = null, loader = null, serial = 0;
   const panel = document.createElement('section');
   panel.className = 'lab-scene-panel';
   panel.hidden = true;
@@ -45,7 +45,7 @@
   };
   const cancelDwell = () => {clearTimeout(dwell); dwell = null; pointerCard = null; startPoint = null;};
   function close(restoreFocus = false) {
-    clearTimeout(pendingClose); clearTimeout(playerTimer); ++serial;
+    clearTimeout(pendingClose); clearTimeout(playerTimer); clearTimeout(bufferTimer); ++serial;
     if (player) {try {player.destroy();} catch {} player = null;}
     stage.replaceChildren();
     panel.hidden = backdrop.hidden = true;
@@ -132,7 +132,9 @@
     iframe.src = 'https://www.youtube-nocookie.com/embed/'+data[2]+'?enablejsapi=1&playsinline=1&rel=0&origin='+encodeURIComponent(location.origin);
     stage.append(iframe);
     if (manual) closeButton.focus({preventScroll:true});
-    else loadPlayer().then(YT => {
+    else {
+      bufferTimer=setTimeout(() => {if(ticket===serial && active && !active.previewStarted) panel.querySelector('.lab-scene-footer span').textContent='Playback is still loading · use the official clip link';},8000);
+      loadPlayer().then(YT => {
       if (ticket !== serial || !iframe.isConnected || !active) return;
       player = new YT.Player(iframe, {events:{
         onReady: e => {
@@ -143,7 +145,7 @@
         onStateChange: e => {
           if (ticket!==serial || !active) return;
           if (e.data === YT.PlayerState.PLAYING && !active.previewStarted) {
-            active.previewStarted=true;
+            active.previewStarted=true;clearTimeout(bufferTimer);
             playerTimer=setTimeout(() => {if (ticket===serial) {player?.pauseVideo();panel.querySelector('.lab-scene-footer span').textContent='Preview paused · play to continue';}},12000);
           }
         },
@@ -152,6 +154,7 @@
     }).catch(() => {
       if(ticket===serial) panel.querySelector('.lab-scene-footer span').textContent='Press play to watch the scene.';
     });
+    }
   }
   function start(card,e) {
     cancelDwell();
@@ -220,6 +223,11 @@
     if(!link||link.contains(e.relatedTarget))return;
     cancelDwell();if(active && !active.manual) scheduleClose();
   });
+  document.addEventListener('pointermove', e => {
+    if (!active || active.manual || mode !== 'scene') return;
+    const link=active.card.querySelector('.movie-poster-link');
+    if (!link?.contains(e.target) && !panel.contains(e.target)) {cancelDwell();close();}
+  },{capture:true,passive:true});
   panel.addEventListener('pointerenter',()=>clearTimeout(pendingClose));
   panel.addEventListener('pointerleave',scheduleClose);
   closeButton.addEventListener('click',()=>{cancelDwell();close(true);});

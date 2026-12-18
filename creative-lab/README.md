@@ -20,3 +20,7 @@ C. Scene preview: a three-second deliberate pause on an eligible poster reveals 
 - No preview media is loaded prior to activation. Ordinary scrolling cancels automatic previews. Reduced motion disables automatic activation.
 - Review the three directions on desktop, tablet and mobile and measure loading and layout stability before choosing. No claimed conversion uplift. Founder approval is required before integration into the original prototype.
 - Next: refine the film detail page around discovery to booking continuity, followed by the booking journey.
+
+## Initial desktop review (18 December 2026)
+
+The deployed control renders all 13 films. A three-second dwell reveals The Amateur's existing still and leaving the poster closes it. The official scene iframe resolves to its studio-uploaded video and the explicit player opens and closes. Video playback remained at 0:00 in the review browser; autoplay, completion timing and performance under real network conditions are not verified. The booking action still navigates to The Amateur's session selector and shows multiple sample times. The experimental panel has an official-source fallback for slow playback. Independent physical tablet and phone review is pending. Recommendation: treat B as the stronger initial candidate, and hold C for further playback and visual review.
